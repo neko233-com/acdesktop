@@ -8,7 +8,7 @@ import (
 
 func SkillsCommand(_ *Context, f *args.Flags) contract.Envelope {
 	if len(f.Pos) == 0 || f.Pos[0] != "get" {
-		return contract.Failure("skills", mustArgs("skills needs the form: skills get <desktop|platform|ffi> [reference]"))
+		return contract.Failure("skills", mustArgs("skills needs the form: skills get <desktop|platform|windows|macos|linux> [reference]"))
 	}
 	name := "desktop"
 	reference := ""

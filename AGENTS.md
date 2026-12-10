@@ -20,6 +20,12 @@ in the calling agent. It never embeds an LLM; the GUI is a human inspector, not 
   exactly one live element still matches role + native_id + name.
 - **Node handles never escape.** `tree.Node.Handle` is a raw COM pointer with `json:"-"`. It is valid only
   until `Adapter.Release` runs, so commands must `defer ctx.Adapter.Release(root)`.
+- **Optional capabilities answer, never guess.** Capture and clipboard live behind `platform.Capturer` and
+  `platform.Clipboard`. An adapter that cannot do the work must not implement them: the command then answers
+  `PLATFORM_NOT_SUPPORTED` instead of an empty string or a blank image.
+- **Skills describe shipped behavior.** `skills/` compiles into the binary and is the agent-facing contract. A
+  command that does not exist must not appear in a skill; a skill that lies is the same defect as a broken
+  command.
 
 ## Commands
 
@@ -46,15 +52,19 @@ internal/state/                state root (ACDESKTOP_HOME or ~/.acdesktop), sess
 internal/tree/                 Node, roles, interactive role table, walking
 internal/refs/                 snapshot ids, refmap store, identity resolution
 internal/platform/             Adapter interface and shared platform types
-internal/platform/windows/     UI Automation over raw COM, window enumeration, SendInput
+internal/platform/windows/     UI Automation over raw COM, window enumeration, SendInput, GDI capture, clipboard
 internal/commands/             one file per command family; Capture owns ref assignment
-internal/cli/                  command table, global flags, help
+internal/cli/                  command table, global flags, help, batch dispatch
 internal/gui/                  MyGo native views: window list, tree list, detail panel
 skills/                        agent-facing skills, embedded into the binary
 ```
 
 `internal/platform/windows` is the only adapter with behavior today. The `unsupported` adapter answers
 `PLATFORM_NOT_SUPPORTED`, which is the correct answer until a real macOS (AX) or Linux (AT-SPI) adapter exists.
+
+`apps/docs/` is the previous product's documentation site (Next.js + fumadocs, deployed from Vercel). It has not
+been rebuilt for this surface; treat its pages as stale until that work lands, and never cite it as truth about
+the current commands.
 
 ## Adding a command
 

@@ -24,9 +24,8 @@ go build -trimpath -ldflags "-s -w" -o build/acdesktop.exe .
 go test ./... ; go tool mygo vet
 ```
 
-Windows 用户也可以在开始菜单搜索并打开 PowerShell，复制上面的 Windows 安装命令，按回车运行。安装完成后输入 `acdesktop version` 检查；如果新开的终端找不到命令，请关闭后重新打开 PowerShell。若 AI 助手已经在运行，请重新启动它以读取新的 PATH。然后把 [项目地址](https://github.com/neko233-com/acdesktop) 发给能在本机运行命令的 AI 助手，并告诉它：“请按照 acdesktop 的使用说明操作我的电脑，执行操作时写清楚正在做什么。”
-
-Windows x64 用户也可以从 [发行页](https://github.com/neko233-com/acdesktop/releases/latest)下载安装 MSI；安装范围为当前用户。
+Windows 用户可以从 [发行页](https://github.com/neko233-com/acdesktop/releases/latest) 下载发布产物，或按上面的命令自行构建。
+发行产物只有一个 `acdesktop.exe`，不需要运行时依赖；`go tool mygo build` 会把它连同安装包一起写到 `build/`。
 
 ---
 
@@ -55,8 +54,12 @@ PowerShell 里 ref 必须加引号：`'@s8f3k2p9:e2'`。
 | `click` / `toggle` / `select` / `focus` / `scroll` | 语义动作，不抢焦点、不合成键鼠 |
 | `set-value <ref> --text T` | 走 ValuePattern 写入 |
 | `type <ref> --text T` | 先 set-value；`--headed` 时允许物理输入 |
+| `wait` | 轮询到条件成立：窗口出现、`--gone` 消失、`--containing` 元素出现；`--timeout-ms` |
+| `screenshot` | 抓一个窗口为 PNG，`--out` 指定路径，缺省落在 `<state root>/captures/` |
+| `clipboard get` / `clipboard set --text T` | 文本剪贴板读写 |
+| `batch --file F` | 一个进程内按序跑 JSON 命令数组，标准输入同样可用 |
 | `session start|end|list|status` | 快照命名空间隔离 |
-| `skills get desktop|platform [reference]` | 打印内置技能 |
+| `skills get desktop|platform|macos|linux [reference]` | 打印内置技能 |
 | `gui` | 打开无障碍树浏览器 |
 
 每个命令输出一个 JSON 信封（契约版本 2.6）：
@@ -78,11 +81,11 @@ PowerShell 里 ref 必须加引号：`'@s8f3k2p9:e2'`。
 
 | 平台 | 状态 |
 |---|---|
-| Windows | UI Automation 已实现（快照 / 查找 / 读写 / 动作 / 窗口枚举） |
+| Windows | UI Automation 已实现（快照 / 查找 / 读写 / 动作 / 窗口枚举 / 剪贴板 / 截图 / 等待 / batch） |
 | macOS | 未实现，`PLATFORM_NOT_SUPPORTED`（计划走 purego 调 AX，不引入 cgo） |
 | Linux | 未实现，`PLATFORM_NOT_SUPPORTED`（计划纯 Go D-Bus 走 AT-SPI） |
 
-已实现命令见上表；剪贴板、截图、通知、拖拽、batch、MCP、sandbox 为后续批次。
+通知、拖拽、MCP 服务端、sandbox、trace 仍属后续批次；`screenshot`、`clipboard`、`wait`、`batch` 已可用。
 
 ## 目录
 

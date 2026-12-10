@@ -4,192 +4,87 @@ tags: windows-automation, accessibility, uia, ai-agent, gui-automation, cli
 requirements:
   - acdesktop
 description: >
-  Windows platform guide for the acdesktop CLI. Lists per command group
-  what works on Windows and what refuses, the first-contact gotchas
-  (PowerShell ref quoting, minimized windows, headed-only input), and where
-  to find shell surfaces, notifications, the cursor overlay, UIPI elevation,
-  Chromium/Electron settle behavior and troubleshooting.
+  Windows platform guide for the acdesktop CLI: what works on Windows today, the measured
+  UI Automation behavior an agent must know (empty WinUI trees, ref identity on twins,
+  headed-only physical input), PowerShell quoting, elevation limits, and troubleshooting.
   Triggers on: "windows desktop automation", "UIA tree", "automate Windows app",
-  "acdesktop on Windows", "elevated window input blocked", "E_ACCESSDENIED",
-  or any Windows GUI interaction task.
+  "acdesktop on Windows", "elevated window input blocked", or any Windows GUI task.
 ---
 
 # acdesktop-windows
 
-This file covers only what differs on Windows. The observe-act loop, refs, JSON
-envelope, sessions and tracing are the same on every platform.
+This file covers only what differs on Windows. The loop, refs, envelope and sessions are in the
+desktop skill.
 
-Requires Windows 10 1809+ (x86, x64 or ARM64) or Windows Server 2019+ (x64 or ARM64). The x86 CLI has been tested under WoW64, not on a native 32-bit Windows installation. Run it in the
-interactive desktop session of the signed-in user. Session 0 (services and
-SYSTEM tasks), Server Core, the secure desktop (UAC prompts, the sign-in
-screen), a locked desktop and another user's session are not supported:
-observation, actions and capture there fail or return nothing.
+Requirements: Windows 10 1809+ or Windows 11, x64 or ARM64 (x86 only under WoW64). Run it inside the
+signed-in user's interactive session. Session 0 (services), Server Core, the secure desktop (UAC
+prompt, sign-in), a locked desktop and another user's session are not supported: observation returns
+little or nothing there.
 
-## Capability Table
+## Capability table
 
-| Group | Commands | Status on Windows |
-|-------|----------|-------------------|
-| Observation | `snapshot`, `find`, `get`, `is`, `screenshot` | Works. Surfaces are `window`, `focused`, a Chromium modal as `sheet`, and an open application menu as `menu` |
-| Surfaces | `list-surfaces` | Works. Lists `window`, `focused` and `sheet` per process, plus `menu` with `item_count` while a menu is open |
-| Shell surfaces | `open-system-surface` | Works for `start-menu`, `taskbar`, `system-tray`, `system-tray-overflow` and `action-center`, and returns the window `snapshot --surface <kind>` reads. `quick-settings` returns `INVALID_ARGS` naming `action-center` |
-| Ref interaction | `click`, `right-click`, `type`, `set-value`, `clear`, `select`, `toggle`, `check`, `uncheck`, `expand`, `collapse`, `scroll`, `scroll-to` | Works, semantic in headless and `--headed` mode. `right-click` and `type` need `--headed` and return `POLICY_DENIED` headless |
-| Multi-click and focus | `double-click`, `triple-click`, `focus` | Works with global `--headed` only |
-| Keyboard and mouse | `press`, `hover`, `drag`, `mouse-click`, `mouse-move`, `mouse-wheel` | Works. Cursor-moving input needs `--headed`. First Contact covers `press --app` |
-| Held input | `key-down`, `key-up`, `mouse-down`, `mouse-up` | Fails closed on every platform with `ACTION_NOT_SUPPORTED`. A headless `mouse-down` or `mouse-up` returns `POLICY_DENIED` first |
-| App and window | `launch`, `close-app`, `list-windows`, `list-apps`, `focus-window`, `resize-window`, `move-window`, `minimize`, `maximize`, `restore` | Works. First Contact covers the name `launch` takes |
-| Displays | `list-displays` | Works |
-| Clipboard | `clipboard-get`, `clipboard-set`, `clipboard-clear` | Works; typed text and image content |
-| Wait | `wait` | Works for ms, `--element`, `--window`, `--text`, `--menu`, `--menu-closed`, `--event` and `--notification` |
-| Game session | `game` | Works on Windows 10 version 2004 or newer. Runs a timed input and capture plan. Any input requires `--headed`; reports describe capture timing and visual changes. |
-| Notifications | `list-notifications`, `dismiss-notification`, `dismiss-all-notifications`, `notification-action` | Works over the Action Center. Pass `--headed` when the center is closed |
-| Cursor overlay | `cursor-overlay` | Works. `enable` returns `data.rendered: true` only after the renderer acknowledges over its pipe. See `references/shell-and-overlay.md` |
-| Control indicator | `session`, desktop actions | Works. A screen-edge glow and description appear automatically. The indicator stays visible during keyboard input and does not take focus. See `references/shell-and-overlay.md` |
-| System | `status`, `permissions`, `version`, `batch`, `skills`, `session`, `trace` | Works |
+| Group | Commands | State on Windows |
+|---|---|---|
+| Observation | `status`, `apps`, `windows`, `snapshot`, `find`, `get` | Works. UI Automation over raw COM |
+| Ref interaction | `click`, `toggle`, `select`, `focus`, `scroll`, `set-value`, `type` | Works, semantic by default; `type --headed` synthesizes keys |
+| Waiting | `wait` | Works: window exists, `--gone`, or an element by `--role` / `--containing` |
+| Capture | `screenshot` | Works: PrintWindow with a screen-copy fallback |
+| Clipboard | `clipboard get` / `clipboard set` | Works, text only |
+| Batching | `batch` | Works |
+| Sessions and skills | `session`, `skills` | Works |
 
-## First Contact
+Not shipped yet: `launch`, `close-app`, window resize/move, raw mouse and keyboard synthesis,
+notifications, UAC-elevated windows, MCP. Asking for one of those is an unknown command, not a
+degraded success.
 
-- **Quote every ref in PowerShell.** PowerShell reads a bare `@token` as its
-  splatting operator and deletes the argument before the binary sees it, so
-  `set-value @s8f3k2p9:e1 hi` fails `INVALID_ARGS`. Write
-  `set-value '@s8f3k2p9:e1' hi`. cmd.exe and bash need no quoting.
-- **A window behind another window is drivable. A minimized one is not.**
-  Every element of a minimized window reports `offscreen` and ref actions
-  fail. Run `restore --app <image>` and snapshot again. Do not use
-  `focus-window` by reflex: it steals the user's foreground.
-- **No permission dialog exists.** `permissions` reports `automation` as
-  `not_required`. Elevation boundaries are the only access control.
-- **Chromium and Electron apps read thin before they settle.** Pass a longer
-  `--timeout-ms` to `snapshot` instead of concluding the tree is empty.
-- **Blocked shortcuts.** `alt+f4`, `win+l`, `win+d`, `alt+tab`, `win+r`,
-  `win+x`, `win+e`, `ctrl+shift+esc` and their modifier supersets are refused
-  without `--force`. In combos, `cmd` and `meta` are the Windows key, so
-  `meta+c` is a shell shortcut. Write `ctrl+c` to copy.
-- **`type` needs `--headed`.** It is keystroke synthesis through `SendInput`,
-  so a strict-headless `type` returns `POLICY_DENIED`. Use `set-value`, or pass
-  `--headed`. It ends `delivered_unverified` (`verification_scope:
-  "unavailable"`) when the field exposes no readable Text selection, and can
-  verify when one is readable: confirm with a fresh `get`.
-- **`press --app` writes to the foreground queue** with no per-process
-  targeting. A headless press to a non-frontmost app fails closed. A
-  non-interactive caller (service, scheduled task, CI job) gets
-  `delivered_unverified`.
-- **`launch` takes an absolute path or a bare name** under System32 or the
-  Windows directory, with or without `.exe` (`notepad` or `notepad.exe`), not
-  a display name. Use `list-apps` to find a running app.
-- **Notifications:** `list-notifications` with the Action Center closed needs
-  `--headed`. Single-item `dismiss-notification` and `notification-action` need
-  `--headed` and `--expected-app` or `--expected-title` for the entry at INDEX.
-- **Surfaces:** an open or context menu is the `menu` surface. Windows does
-  not advertise a `menubar` surface.
-- **Commands that raise shell chrome take the foreground.** Strict headless
-  refuses them with `POLICY_DENIED` before anything is raised.
-- **Stateful actions run once, then verify by re-reading.** `delivered_verified`
-  means the readback matched. `ACTION_FAILED` with
-  `details.kind: "post_action_verification"` means the action landed but the
-  readback differs: read `details.post_state` and do not retry. A `set-value`
-  the app reformats reads as failed. See `references/troubleshooting.md`.
-- **Unsigned binary warnings are expected.** See `references/troubleshooting.md`.
+## PowerShell
 
-## What differs on Windows
+- Quote every ref: `acdesktop click '@abc12345:e4'`. A bare `@token` is the splatting operator.
+- `$env:ACDESKTOP_SESSION = 'abc123'` instead of `export`.
+- Parse with `| ConvertFrom-Json`, not `jq`.
+- Paths with spaces need quotes: `--out 'C:\Users\me\My Documents\shot.png'`.
 
-- Sandboxes are not available on Windows yet. To run acdesktop in a container you manage yourself, see `agent-browser.dev/desktop/guides/docker-container`.
+## First contact
 
-- Ref actions are semantic UI Automation calls in headless and `--headed` mode, except `right-click`, `double-click`, `triple-click`, `type` and `focus`, which are physical or take focus and need `--headed`.
-- A ref resolves only when it was the only element in the window its snapshot captured with its role, native id, name and description, and exactly one live element still matches. Uniqueness counts the whole window, not the shallow tree a `--skeleton` or `--max-depth` snapshot presents, so a twin below the cut still refuses the ref. Identical twins, such as several identical `Delete` buttons, are refused with `AMBIGUOUS_TARGET`, `details.kind: identity_not_unique`, before anything reaches the app; a live second match is `saved_ref_ambiguous`, and a removed element is `STALE_REF`, `saved_ref_absent`. Take a fresh snapshot after a list changes, and use `--headed mouse-click --xy` when you must pick one of two identical controls.
-- The cursor overlay plays its per-action travel only for headless semantic actions. A `--headed` action moves the real cursor instead.
-- Windows CLI control commands and `game` sessions with input show a click-through screen-edge indicator while they run. Keyboard and click feedback appears during input, with printable character keys hidden. Observation-only game sessions do not show it. If the indicator cannot be displayed, control fails before input is sent.
+1. `acdesktop status`. `accessibility: true` is the gate; if it is false, read
+   `accessibility_error` before trying anything else.
+2. `acdesktop windows` to see what is on screen. The list is filtered to real application windows.
+3. `acdesktop snapshot --app <exe>` with the executable name without `.exe`.
 
-## Game sessions
+## Measured behavior you must respect
 
-`game` drives one window as a timed session instead of a sequence of separate
-commands: it keeps a single capture session open, plays a JSON input plan, and
-writes `report.json` with capture timing and visual-change metrics. Visual
-change is not proof of input delivery or a player's psychological flow.
+- **Empty trees are real.** Windows 11 Notepad (WinUI 3) exposes no child elements under UI
+  Automation. `snapshot` returns a window node with no children and `complete: true`. That is the
+  truth of the platform; do not retry with another shape or blame the tool.
+- **Twins have no ref.** Ref identity is role + automation id + name, counted over one complete read
+  of the window. Two identical buttons in a list are indistinguishable; both candidates are refused
+  with `identity_not_unique`. Aggregators must act on a control that is unique in the window.
+- **Minimized windows expose almost nothing.** Restore the window first; observation cannot
+  synthesize the restore.
+- **Chromium and Electron** expose a large virtualized tree: use `--skeleton`, then `--root`. Rows
+  appear only after they are realized.
+- **Some windows refuse to paint.** `screenshot` first asks the window to render itself; when that
+  yields nothing it copies the screen region, which needs the window visible and not covered.
+- **Elevated windows (UIPI).** A non-elevated process cannot read or drive an elevated one:
+  observation comes back empty and actions fail. Do not work around it by launching elevated
+  processes; report it.
+- **UIA calls are serialized** inside one process. A stuck app blocks every command in that process,
+  which is why `wait` exists and why observations take `--timeout-ms`.
 
-```powershell
-acdesktop game --app MyGame --plan plan.json --out .\session --headed
-Get-Content .\session\report.json
-```
+## Troubleshooting
 
-A plan schedules events by `at_ms` and names the reactions to measure:
+| Symptom | Cause | Move |
+|---|---|---|
+| `accessibility: false` | COM could not create the automation client | Report `accessibility_error`; do not loop |
+| `WINDOW_NOT_FOUND` | no visible window matches `--app` | `windows` and use the exact executable name or `--pid` |
+| Empty tree on a modern app | WinUI 3 exposes no children | Say so; the app is not automatable through UIA today |
+| `STALE_REF` right after a snapshot | the app re-rendered between read and act | snapshot again and act within one observation |
+| `AMBIGUOUS_TARGET` / `identity_not_unique` | identical twins | act on a unique control instead |
+| `TIMEOUT` on `wait` | the condition never held inside your window | widen `--timeout-ms` once, then investigate the app |
+| Actions do nothing but `ok: true` | you trusted the envelope | re-read with `get` or a fresh `snapshot` |
 
-```json
-{
-  "duration_ms": 8000,
-  "fps": 30,
-  "brief_response": true,
-  "events": [
-    { "at_ms": 500, "action": "key", "key": "space", "hold_ms": 60 },
-    { "at_ms": 1500, "action": "mouse-move", "x": 640, "y": 360 },
-    { "at_ms": 1800, "action": "mouse-click", "x": 640, "y": 360 },
-    { "at_ms": 2500, "action": "gesture", "gesture": "tap", "x": 640, "y": 360 },
-    { "at_ms": 3000, "action": "gesture", "gesture": "pinch-out", "x": 640, "y": 360, "distance": 200 }
-  ],
-  "probes": [
-    { "name": "jump", "event": 0, "timeout_ms": 1500, "min_change": 0.002 }
-  ]
-}
-```
+## Verification
 
-- Event `x` and `y` are client-area pixels. The session adds the window's
-  client origin before injecting. Window captures can include borders.
-- Mouse input moves the system cursor. Set `capture_cursor: true` in the plan
-  and pass `--save-frames` to include the visible cursor in saved frames; a
-  separate cursor-free capture supplies the report's metrics. The option
-  requires Windows 10 version 2004 or newer.
-- `gesture` covers `tap`, `double-tap`, `long-press`, the four swipes,
-  `pinch-in`/`pinch-out`, `rotate-cw`/`rotate-ccw`, `two-finger-tap` and the
-  four three-finger swipes, plus single-finger `draw-s`, `circle-cw`, and
-  `circle-ccw`. `touch` injects raw simultaneous contacts; both
-  use Windows touch injection and need an interactive desktop. Injection is
-  not proof of app recognition; verify the target's own events.
-- Before three or more contacts on Windows 11, turn off **Three- and
-  four-finger touch gestures** in **Settings → Bluetooth & devices → Touch**.
-  Then set `acknowledge_system_gesture_conflict: true` in the plan. Without
-  that acknowledgement the command refuses before input. It does not verify
-  the Windows setting; with it enabled the system can switch windows or
-  desktops. The Unity fixture observed three contacts after the setting was
-  disabled. Restore the setting if needed after testing.
-- `touch-path` accepts timed `frames` with simultaneous contacts. Each frame
-  includes all currently held contacts, and the last frame releases each one.
-  Use it for drawing, circles, dragging, and a joystick with another finger.
-- A probe's `event` is the index in `events`. Its latency is the first sampled
-  comparable frame at or after the dispatch whose changed ratio clears
-  `min_change`; the first frame is only a baseline. Unrelated animation can
-  satisfy it.
-- For short tool responses, set `brief_response: true` in the plan. The
-  response has `summary.probe_summary` counts instead of the per-probe list;
-  read `report.json` when individual probe results are needed.
-- `report.json` holds `duration_ms` (what actually ran), `planned_ms`,
-  `truncated`, `frame_metrics` (fps, interval spread, dropped frames),
-  `input_metrics` (dispatch jitter), `probes`, and `flow` (`active_ratio`,
-  `change_events`, `longest_still_ms`, `rhythm_regularity`,
-  `responsiveness`). These metrics cannot establish player engagement or flow.
-- Pass `--save-frames` to keep sampled frames as
-  `session/frames/frame-NNNN.png`; without it, frames are compared and
-  dropped, so a long session stays flat in memory. The writer drops frames
-  rather than slowing the timeline; `frames_saved` reports the count.
-  `session/frames/frames.jsonl` records each saved file and session timestamp.
-- `--duration-ms` and `--timeout-ms` override the plan's duration and the
-  wall-clock budget. Without `--timeout-ms` the budget is the duration plus
-  20 seconds. `truncated: true` means the session stopped early; raise
-  `--timeout-ms`. Any input requires `--headed`, and only a plan with
-  events focuses the window, so an observation-only session can run in the
-  background.
-- Normal completion and error paths attempt to release held input. Forced
-  process termination can prevent cleanup.
-
-## References
-
-- `references/shell-and-overlay.md`: open it for `open-system-surface`, tray
-  and taskbar surfaces, notifications, the cursor overlay, hosted (UWP) window
-  identity and menu detection coverage.
-- `references/permissions-and-elevation.md`: integrity levels, UIPI, blocked
-  combos, protected processes, the cross-process interaction lease.
-- `references/chromium-and-electron.md`: settle timing, covered-window hazard,
-  WPF wrong-provider trap, unnamed web content.
-- `references/troubleshooting.md`: symptom-to-cause map, action verification
-  outcomes, saving a document headless, install warnings.
-
-Read any file from the binary:
-`acdesktop skills get acdesktop-windows references/troubleshooting.md`.
+Always confirm by observation: `get` the field you wrote, `snapshot` the region you clicked, or
+`windows` the window you closed. A `delivered_unverified` disposition means exactly that: dispatched,
+not confirmed.
