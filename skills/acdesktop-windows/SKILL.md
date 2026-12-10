@@ -31,11 +31,12 @@ little or nothing there.
 | Capture | `screenshot` | Works: PrintWindow with a screen-copy fallback |
 | Clipboard | `clipboard get` / `clipboard set` | Works, text only |
 | Batching | `batch` | Works |
+| Apps | `launch`, `close-app` | Works: CreateProcess pid; close sends WM_CLOSE and reports whether the process exited |
+| Windows | `focus-window`, `move-window`, `resize-window`, `minimize`, `maximize`, `restore`, `close-window` | Works headless, no simulated input |
 | Sessions and skills | `session`, `skills` | Works |
 
-Not shipped yet: `launch`, `close-app`, window resize/move, raw mouse and keyboard synthesis,
-notifications, UAC-elevated windows, MCP. Asking for one of those is an unknown command, not a
-degraded success.
+Not shipped yet: raw mouse and keyboard synthesis, drag, notifications, UAC-elevated windows, MCP.
+Asking for one of those is an unknown command, not a degraded success.
 
 ## PowerShell
 

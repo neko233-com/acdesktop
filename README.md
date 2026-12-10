@@ -57,6 +57,10 @@ PowerShell 里 ref 必须加引号：`'@s8f3k2p9:e2'`。
 | `wait` | 轮询到条件成立：窗口出现、`--gone` 消失、`--containing` 元素出现；`--timeout-ms` |
 | `screenshot` | 抓一个窗口为 PNG，`--out` 指定路径，缺省落在 `<state root>/captures/` |
 | `clipboard get` / `clipboard set --text T` | 文本剪贴板读写 |
+| `launch <program> [--args "a b"] [--wait]` | 启动进程并返回 pid；`--wait` 等它的第一个窗口出现 |
+| `close-app --app X` | 对该 app 每个窗口发 WM_CLOSE，再用进程存活报告是否真退出（不 kill） |
+| `focus-window` / `move-window --x/--y` / `resize-window --width/--height` | 窗口置前、移动、改尺寸 |
+| `minimize` / `maximize` / `restore` / `close-window` | 窗口状态与单个窗口关闭 |
 | `batch --file F` | 一个进程内按序跑 JSON 命令数组，标准输入同样可用 |
 | `session start|end|list|status` | 快照命名空间隔离 |
 | `skills get desktop|platform|macos|linux [reference]` | 打印内置技能 |
@@ -81,11 +85,11 @@ PowerShell 里 ref 必须加引号：`'@s8f3k2p9:e2'`。
 
 | 平台 | 状态 |
 |---|---|
-| Windows | UI Automation 已实现（快照 / 查找 / 读写 / 动作 / 窗口枚举 / 剪贴板 / 截图 / 等待 / batch） |
+| Windows | UI Automation 已实现（快照 / 查找 / 读写 / 动作 / 窗口枚举 / 剪贴板 / 截图 / 等待 / batch / 启停与窗口控制） |
 | macOS | 未实现，`PLATFORM_NOT_SUPPORTED`（计划走 purego 调 AX，不引入 cgo） |
 | Linux | 未实现，`PLATFORM_NOT_SUPPORTED`（计划纯 Go D-Bus 走 AT-SPI） |
 
-通知、拖拽、MCP 服务端、sandbox、trace 仍属后续批次；`screenshot`、`clipboard`、`wait`、`batch` 已可用。
+通知、拖拽、MCP 服务端、sandbox、trace 仍属后续批次；`screenshot`、`clipboard`、`wait`、`batch`、`launch`、窗口控制已可用。
 
 ## 目录
 

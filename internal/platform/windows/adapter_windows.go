@@ -21,7 +21,7 @@ func (a *Adapter) Name() string { return "windows" }
 
 func (a *Adapter) Status() map[string]any {
 	_, err := automation()
-	surfaces := []string{"window", "snapshot", "find", "get", "click", "type", "clipboard", "screenshot", "wait", "session"}
+	surfaces := []string{"window", "snapshot", "find", "get", "click", "type", "clipboard", "screenshot", "wait", "launch", "window-control", "session"}
 	status := map[string]any{
 		"platform":           "windows",
 		"accessibility":      err == nil,

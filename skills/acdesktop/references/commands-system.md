@@ -78,6 +78,39 @@ Input is a JSON array of commands, or `{"commands": [...]}`. Each entry has `com
 Batch exists to save process startups and to keep one observation context. It does not change
 semantics: an action retried inside a batch is as unsafe as one retried outside it.
 
+## launch and close-app
+
+```
+acdesktop launch notepad --wait
+acdesktop launch "C:\Program Files\App\app.exe" --args "--profile work" --wait
+acdesktop close-app --app notepad
+```
+
+`launch` goes through CreateProcess and returns the real `pid`. `--wait` polls until the first
+window owned by that pid appears and returns its identity; without it you get the pid only. A bare
+executable name is resolved through PATH; shell verbs such as a URL are refused, not guessed.
+
+`close-app` sends WM_CLOSE to every top-level window of the process, then reads whether the process
+still exists. `state` is `closed` when it exited and `close_requested` when it is still running —
+a window with unsaved work stays open on purpose, and nothing is ever killed. A window that stops
+answering messages answers `APP_UNRESPONSIVE` before anything is sent.
+
+## Window control
+
+```
+acdesktop focus-window --app notepad
+acdesktop move-window --app notepad --x 100 --y 80
+acdesktop resize-window --app notepad --width 1024
+acdesktop maximize --app notepad
+acdesktop restore --app notepad
+acdesktop close-window --app notepad
+```
+
+These use window messages and window APIs, never synthesized mouse or keyboard input. `move-window`
+keeps the current size and `resize-window` keeps the current position; `--width` or `--height`
+alone leaves the other edge as it is. `close-window` is the title-bar close button: it asks, it does
+not force.
+
 ## session
 
 `session start [--desc "..."]` creates an isolated ref namespace and returns `session_id`. Pass it

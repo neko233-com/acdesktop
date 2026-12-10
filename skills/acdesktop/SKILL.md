@@ -95,5 +95,5 @@ Load one only when you need it: `acdesktop skills get desktop <reference>`.
 |-----------|--------------|
 | `commands-observation` | You need `snapshot`, `find`, `get` semantics, partial trees, or the `--root` rules |
 | `commands-interaction` | You choose between click, toggle, select, set-value, type, focus, scroll, or debug an action error |
-| `commands-system` | You use `wait`, `screenshot`, `clipboard`, `batch`, sessions, or load skills |
+| `commands-system` | You use `wait`, `screenshot`, `clipboard`, `batch`, `launch`, close-app, window control, sessions, or load skills |
 | `workflows` | You want worked patterns (forms, dialogs, waiting for a new window, scroll-find) and anti-patterns |

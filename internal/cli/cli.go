@@ -16,24 +16,33 @@ import (
 type handler func(*commands.Context, *args.Flags) contract.Envelope
 
 var handlers = map[string]handler{
-	"status":     commands.Status,
-	"apps":       commands.Apps,
-	"windows":    commands.Windows,
-	"snapshot":   commands.Snapshot,
-	"find":       commands.Find,
-	"get":        commands.Get,
-	"click":      commands.Click,
-	"toggle":     commands.Toggle,
-	"select":     commands.Select,
-	"focus":      commands.Focus,
-	"scroll":     commands.ScrollIntoView,
-	"set-value":  commands.SetValue,
-	"type":       commands.Type,
-	"clipboard":  commands.ClipboardCommand,
-	"wait":       commands.WaitCommand,
-	"screenshot": commands.ScreenshotCommand,
-	"session":    commands.SessionCommand,
-	"skills":     commands.SkillsCommand,
+	"status":        commands.Status,
+	"apps":          commands.Apps,
+	"windows":       commands.Windows,
+	"snapshot":      commands.Snapshot,
+	"find":          commands.Find,
+	"get":           commands.Get,
+	"click":         commands.Click,
+	"toggle":        commands.Toggle,
+	"select":        commands.Select,
+	"focus":         commands.Focus,
+	"scroll":        commands.ScrollIntoView,
+	"set-value":     commands.SetValue,
+	"type":          commands.Type,
+	"clipboard":     commands.ClipboardCommand,
+	"wait":          commands.WaitCommand,
+	"screenshot":    commands.ScreenshotCommand,
+	"launch":        commands.LaunchApp,
+	"close-app":     commands.CloseApp,
+	"focus-window":  commands.FocusWindow,
+	"move-window":   commands.MoveWindow,
+	"resize-window": commands.ResizeWindow,
+	"minimize":      commands.MinimizeWindow,
+	"maximize":      commands.MaximizeWindow,
+	"restore":       commands.RestoreWindow,
+	"close-window":  commands.CloseWindow,
+	"session":       commands.SessionCommand,
+	"skills":        commands.SkillsCommand,
 }
 
 // batchHandled marks the one command that dispatches through this table itself,
@@ -72,6 +81,15 @@ interaction
 clipboard
   clipboard get              read the text clipboard
   clipboard set --text T     replace the text clipboard
+
+apps and windows
+  launch <program> [--args "a b"] [--wait]   start a program, optionally until its window exists
+  close-app --app X          ask every window of an app to close
+  focus-window               bring a window to the foreground
+  move-window --x N --y N    move a window without resizing it
+  resize-window --width N --height N
+  minimize | maximize | restore
+  close-window               send WM_CLOSE to one window
 
 system
   batch --file F             run a JSON array of commands in one process

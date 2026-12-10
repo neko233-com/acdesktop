@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-10
+
+### Added
+
+- 应用与窗口生命周期：`launch`（CreateProcess，`--wait` 等窗口出现）、`close-app`（对每个窗口发 WM_CLOSE，再用进程存活判定是否真退出）、`focus-window`、`move-window`、`resize-window`、`minimize`、`maximize`、`restore`、`close-window`。
+- 能力接口 `platform.Launcher` / `WindowController` / `AppCloser`：没有实现的平台答 `PLATFORM_NOT_SUPPORTED`，不会假装操作成功。
+- `close-app` 与 `close-window` 只发 WM_CLOSE，不终止进程，保存提示仍可弹出；窗口无响应时先报 `APP_UNRESPONSIVE`。
+
 ## [2.7.0] - 2026-12-10
 
 ### Breaking

@@ -19,6 +19,9 @@ type windowStub struct {
 	window   *platform.WindowInfo
 	root     *tree.Node
 	captured []byte
+	alive    bool
+	placed   [4]int
+	launched string
 }
 
 func (s *windowStub) Name() string           { return "stub" }
@@ -55,6 +58,30 @@ func (s *windowStub) Capture(uint64) ([]byte, tree.Bounds, *contract.Error) {
 }
 func (s *windowStub) ReadClipboard() (string, *contract.Error)   { return "stub text", nil }
 func (s *windowStub) WriteClipboard(text string) *contract.Error { return nil }
+
+func (s *windowStub) Focus(uint64) *contract.Error { return nil }
+func (s *windowStub) Place(_ uint64, x, y, width, height int) *contract.Error {
+	s.placed = [4]int{x, y, width, height}
+	return nil
+}
+func (s *windowStub) Show(_ uint64, state string) *contract.Error {
+	if state != "minimize" && state != "maximize" && state != "restore" {
+		return contract.NewError(contract.CodeInvalidArgs, "bad state", nil)
+	}
+	return nil
+}
+func (s *windowStub) CloseWindow(uint64) *contract.Error { return nil }
+func (s *windowStub) CloseApp(int) (int, *contract.Error) {
+	return 2, nil
+}
+func (s *windowStub) Alive(int) bool { return s.alive }
+func (s *windowStub) Launch(target string, _ []string) (int, *contract.Error) {
+	s.launched = target
+	if s.window != nil {
+		return s.window.PID, nil
+	}
+	return 99, nil
+}
 
 func liveWindow() *platform.WindowInfo {
 	return &platform.WindowInfo{ID: testHWND, Title: "Demo Window", App: "demo.exe", PID: 11}
