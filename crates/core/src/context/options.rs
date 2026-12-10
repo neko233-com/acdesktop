@@ -10,7 +10,6 @@ pub(super) struct CommandOptions {
     pub cursor_overlay: CursorOverlayConfig,
     pub agent_id: Option<String>,
     pub description: Option<String>,
-    pub indicator_owner: Option<String>,
 }
 
 impl CommandOptions {
@@ -22,7 +21,6 @@ impl CommandOptions {
             cursor_overlay,
             agent_id: self.agent_id.clone(),
             description: self.description.clone(),
-            indicator_owner: None,
         }
     }
 }

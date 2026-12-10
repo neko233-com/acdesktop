@@ -90,9 +90,7 @@ the description to 512 UTF-8 bytes and 12 words. Do not put sensitive text in
 the description: it is visible on the desktop and in display captures. If the
 indicator cannot start, Windows refuses the action before input is delivered.
 Each ordinary MCP tool also accepts a per-call `desc` argument.
-The indicator shows requested shortcuts and input state without displaying ordinary typed text. Clicks with known screen coordinates have a short animation. It draws on each display; mixed-DPI and multi-monitor layout is unit-tested but has not been verified on a live multi-monitor desktop.
-
-The Windows C library also shows the indicator. Keep the release's `acdesktop.exe` beside `acdesktop_ffi.dll`; a control operation fails before delivery if the helper cannot start.
+The C library does not start the indicator.
 
 ## Cursor Overlay
 

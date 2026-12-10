@@ -11,15 +11,6 @@ impl CommandContext {
         self.options.description.as_deref()
     }
 
-    pub fn with_control_indicator_owner(mut self, owner: Option<String>) -> Self {
-        self.options.indicator_owner = owner;
-        self
-    }
-
-    pub fn control_indicator_owner(&self) -> Option<&str> {
-        self.options.indicator_owner.as_deref()
-    }
-
     pub fn with_agent_id(mut self, agent_id: Option<String>) -> Result<Self, AppError> {
         if self.options.agent_id == agent_id {
             return Ok(self);

@@ -33,13 +33,6 @@ impl SystemOps for WindowsAdapter {
         crate::system::cursor_overlay::indicator::hide(owner)
     }
 
-    fn present_control_indicator(
-        &self,
-        event: &acdesktop_core::ControlIndicatorEvent<'_>,
-    ) -> Result<(), AdapterError> {
-        crate::system::cursor_overlay::indicator::present(event)
-    }
-
     fn update_cursor_overlay(
         &self,
         control: &acdesktop_core::CursorOverlayControl,

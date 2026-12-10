@@ -27,13 +27,6 @@ pub trait SystemOps: Send + Sync {
         Err(AdapterError::not_supported("control indicator"))
     }
 
-    fn present_control_indicator(
-        &self,
-        _event: &crate::ControlIndicatorEvent<'_>,
-    ) -> Result<(), AdapterError> {
-        Err(AdapterError::not_supported("control indicator event"))
-    }
-
     fn update_cursor_overlay(&self, _control: &CursorOverlayControl) -> Result<(), AdapterError> {
         Err(AdapterError::not_supported("update_cursor_overlay"))
     }

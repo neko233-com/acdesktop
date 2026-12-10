@@ -188,18 +188,11 @@ pub(crate) fn start_indicator(
     let arguments = vec![
         "--control-indicator-child".to_owned(),
         control.session_id().to_owned(),
-        if session {
-            "session"
-        } else if super::hosted_lease::is_hosted_owner(control.session_id()) {
-            "hosted"
-        } else {
-            "process"
-        }
-        .to_owned(),
+        if session { "session" } else { "process" }.to_owned(),
         std::process::id().to_string(),
         token,
     ];
-    imp::start_indicator(name, control, &arguments)
+    imp::start_with_arguments(name, control, ENABLE_BUDGET, &arguments)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -271,39 +264,16 @@ mod imp {
         budget: Duration,
     ) -> Result<(), AdapterError> {
         let arguments = pipe_name::child_arguments(control.session_id(), control.agent_id());
-        start_with_arguments(name, control, budget, &arguments, None)
+        start_with_arguments(name, control, budget, &arguments)
     }
 
-    pub(super) fn start_indicator(
-        name: &str,
-        control: &CursorOverlayControl,
-        arguments: &[String],
-    ) -> Result<(), AdapterError> {
-        let helper = if super::super::helper_image::is_cli_image()? {
-            None
-        } else {
-            Some(HelperImage::locate()?)
-        };
-        start_with_arguments(
-            name,
-            control,
-            super::ENABLE_BUDGET,
-            arguments,
-            helper.as_ref(),
-        )
-    }
-
-    fn start_with_arguments(
+    pub(super) fn start_with_arguments(
         name: &str,
         control: &CursorOverlayControl,
         budget: Duration,
         arguments: &[String],
-        helper: Option<&HelperImage>,
     ) -> Result<(), AdapterError> {
-        let image = match helper {
-            Some(helper) => helper.path.clone(),
-            None => executable()?,
-        };
+        let image = executable()?;
         let mut command_line = wide(&format!("\"{}\" {}", image.display(), arguments.join(" ")));
         let mut environment = child_environment();
 

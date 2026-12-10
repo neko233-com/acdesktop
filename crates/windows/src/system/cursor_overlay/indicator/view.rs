@@ -5,14 +5,14 @@ use acdesktop_core::{AdapterError, ErrorCode, Rect};
 use super::super::{
     display_probe, monitors::OverlayMonitor, raster::Surface, text, window::OverlayWindow,
 };
-use super::{layout, pulse::ClickPulse};
+
+const EDGE: i32 = 24;
+const HEIGHT: i32 = 64;
 
 pub(super) struct IndicatorView {
     windows: Vec<OverlayWindow>,
     monitors: Vec<OverlayMonitor>,
     description: String,
-    keys: Option<String>,
-    pulse: Option<ClickPulse>,
     checked: Instant,
 }
 
@@ -22,75 +22,27 @@ impl IndicatorView {
             windows: Vec::new(),
             monitors: Vec::new(),
             description: String::new(),
-            keys: None,
-            pulse: None,
             checked: Instant::now(),
         }
     }
 
     pub(super) fn present(&mut self, description: &str) -> Result<(), AdapterError> {
         let monitors = display_probe::monitors();
-        if !self.windows.is_empty()
-            && description == self.description
-            && monitors == self.monitors
-            && self.keys.is_none()
+        if !self.windows.is_empty() && description == self.description && monitors == self.monitors
         {
             return Ok(());
         }
         self.description = description.to_owned();
-        self.keys = None;
         if !monitors.is_empty() {
             self.monitors = monitors;
         }
         self.draw()
     }
 
-    pub(super) fn set_keys(&mut self, keys: &str) -> Result<(), AdapterError> {
-        self.keys = Some(keys.to_owned());
-        self.draw()
-    }
-
-    pub(super) fn click(&mut self, point: &acdesktop_core::Point) -> Result<(), AdapterError> {
-        point.validate()?;
-        let monitor = self.monitors.iter().find(|monitor| {
-            let bounds = &monitor.bounds;
-            point.x >= bounds.x
-                && point.x < bounds.x + bounds.width
-                && point.y >= bounds.y
-                && point.y < bounds.y + bounds.height
-        });
-        if let Some(monitor) = monitor {
-            let mut pulse = ClickPulse::new(point.clone(), monitor.scale)?;
-            pulse.draw()?;
-            self.pulse = Some(pulse);
-        }
-        Ok(())
-    }
-
-    pub(super) fn idle_tick(&self) -> Duration {
-        if self.pulse.is_some() {
-            Duration::from_millis(16)
-        } else {
-            Duration::from_millis(250)
-        }
-    }
-
     pub(super) fn refresh(&mut self) -> Result<(), AdapterError> {
         for window in &self.windows {
             window.pump();
             window.raise();
-        }
-        if let Some(pulse) = &mut self.pulse {
-            let finished = match pulse.draw() {
-                Ok(drawing) => !drawing,
-                Err(error) => {
-                    tracing::warn!(code = %error.code.as_str(), "control click effect was stopped");
-                    true
-                }
-            };
-            if finished {
-                self.pulse = None;
-            }
         }
         if self.checked.elapsed() >= Duration::from_secs(1) {
             self.checked = Instant::now();
@@ -111,37 +63,50 @@ impl IndicatorView {
             ));
         }
         let mut windows = Vec::new();
-        for monitor in &self.monitors {
-            let layout = layout::display_layout(monitor)?;
-            for (x, y, w, h, edge) in layout.edges {
-                let surface = edge_surface(w, h, edge, layout.edge)?;
+        let has_primary = self.monitors.iter().any(|monitor| monitor.is_primary);
+        for (index, monitor) in self.monitors.iter().enumerate() {
+            let bounds = monitor.bounds;
+            let x = bounds.x.round() as i32;
+            let y = bounds.y.round() as i32;
+            let width = bounds.width.round() as i32;
+            let height = bounds.height.round() as i32;
+            if width <= EDGE * 2 || height <= EDGE * 2 {
+                return Err(AdapterError::new(
+                    ErrorCode::ActionFailed,
+                    "Display is too small for the control indicator",
+                ));
+            }
+            for (x, y, w, h, edge) in [
+                (x, y, width, EDGE, 0),
+                (x, y + height - EDGE, width, EDGE, 1),
+                (x, y + EDGE, EDGE, height - EDGE * 2, 2),
+                (x + width - EDGE, y + EDGE, EDGE, height - EDGE * 2, 3),
+            ] {
+                let surface = edge_surface(w, h, edge)?;
                 let window = OverlayWindow::create()?;
                 window.present(x, y, w, h, &surface.pixels)?;
                 windows.push(window);
             }
-            let (x, y, width, height) = layout.status;
-            let surface = status_surface(
-                width,
-                height,
-                layout.scale,
-                &self.description,
-                self.keys.as_deref(),
-            )?;
-            let window = OverlayWindow::create()?;
-            window.present(x, y, width, height, &surface.pixels)?;
-            windows.push(window);
+            if monitor.is_primary || (!has_primary && index == 0) {
+                let width = width.min(640);
+                let surface = status_surface(width, &self.description)?;
+                let window = OverlayWindow::create()?;
+                window.present(
+                    x + (bounds.width as i32 - width) / 2,
+                    y + EDGE,
+                    width,
+                    HEIGHT,
+                    &surface.pixels,
+                )?;
+                windows.push(window);
+            }
         }
         self.windows = windows;
         Ok(())
     }
 }
 
-fn edge_surface(
-    width: i32,
-    height: i32,
-    edge: u8,
-    thickness: i32,
-) -> Result<Surface, AdapterError> {
+fn edge_surface(width: i32, height: i32, edge: u8) -> Result<Surface, AdapterError> {
     let mut surface = Surface::try_transparent(width, height)
         .ok_or_else(|| AdapterError::internal("Control indicator surface is too large"))?;
     for y in 0..height {
@@ -152,7 +117,7 @@ fn edge_surface(
                 2 => x,
                 _ => width - x - 1,
             };
-            let alpha = ((thickness - distance).max(0) * 42 / thickness) as u32;
+            let alpha = ((EDGE - distance).max(0) * 42 / EDGE) as u32;
             let red = alpha * 66 / 255;
             let green = alpha * 153 / 255;
             surface.pixels[(y * width + x) as usize] =
@@ -162,44 +127,29 @@ fn edge_surface(
     Ok(surface)
 }
 
-fn status_surface(
-    width: i32,
-    height: i32,
-    scale: f64,
-    description: &str,
-    keys: Option<&str>,
-) -> Result<Surface, AdapterError> {
-    let mut surface = Surface::try_transparent(width, height)
+fn status_surface(width: i32, description: &str) -> Result<Surface, AdapterError> {
+    let mut surface = Surface::try_transparent(width, HEIGHT)
         .ok_or_else(|| AdapterError::internal("Control indicator label is too large"))?;
     surface.pixels.fill(0xff171c29);
     let rect = |y| Rect {
-        x: 8.0 * scale,
-        y: y * scale,
-        width: (f64::from(width) - 16.0 * scale).max(0.0),
-        height: 27.0 * scale,
+        x: 8.0,
+        y,
+        width: f64::from(width - 16),
+        height: 27.0,
     };
     text::draw_label(
         &mut surface,
         &rect(4.0),
         "acdesktop is controlling this computer",
         [0.85, 0.91, 1.0],
-        15.0 * scale,
+        15.0,
     );
-    if let Some(keys) = keys {
-        text::draw_label(
-            &mut surface,
-            &rect(60.0),
-            keys,
-            [0.72, 0.83, 1.0],
-            14.0 * scale,
-        );
-    }
     text::draw_label(
         &mut surface,
         &rect(32.0),
         description,
         [1.0, 1.0, 1.0],
-        14.0 * scale,
+        14.0,
     );
     Ok(surface)
 }

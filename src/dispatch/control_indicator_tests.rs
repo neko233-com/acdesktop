@@ -6,7 +6,6 @@ use acdesktop_core::{ActionOps, AdapterError, InputOps, ObservationOps, SystemOp
 #[derive(Default)]
 struct Recorder {
     calls: Mutex<Vec<String>>,
-    events: Mutex<Vec<String>>,
     fail: bool,
     fail_hide: bool,
 }
@@ -43,16 +42,6 @@ impl SystemOps for Recorder {
         } else {
             Ok(())
         }
-    }
-
-    fn present_control_indicator(
-        &self,
-        event: &ControlIndicatorEvent<'_>,
-    ) -> Result<(), AdapterError> {
-        if let ControlIndicatorEvent::Keys { display, .. } = event {
-            self.events.lock().unwrap().push((*display).to_owned());
-        }
-        Ok(())
     }
 }
 
@@ -91,19 +80,6 @@ fn default_description_does_not_reveal_typed_text() {
     let calls = adapter.calls.lock().unwrap();
     assert!(calls[0].ends_with(":false:type"));
     assert!(!calls.iter().any(|call| call.contains("private text")));
-    assert_eq!(
-        adapter.events.lock().unwrap().as_slice(),
-        ["Text input requested"]
-    );
-}
-
-#[test]
-fn shortcut_keys_are_visible_but_printable_input_is_hidden() {
-    assert_eq!(key_display("ctrl+s"), "Key requested: ctrl+s");
-    assert_eq!(key_display("Enter"), "Key requested: Enter");
-    assert_eq!(key_display("shift+a"), "Character key requested");
-    assert_eq!(key_display("a"), "Character key requested");
-    assert_eq!(key_display("ctrl+private-password"), "Key requested");
 }
 
 #[test]

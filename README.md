@@ -51,9 +51,7 @@ Windows x64 用户也可以从 [发行页](https://github.com/neko233-com/acdesk
 
 ## 快速上手
 
-Windows 的 CLI、MCP 和 C 库控制时会自动显示屏幕边缘提示和状态文字，显示快捷键或输入状态，并在已知屏幕坐标的点击处显示动画。普通输入文字默认隐藏。CLI 可用 `--desc "Opening settings"` 描述当前操作；会话结束后提示消失，无会话操作结束后也会自动清除。描述会显示在屏幕上，请勿包含敏感内容。C 库发行包里的 `acdesktop.exe` 需要与 DLL 放在同一目录。
-
-下面的示例使用 macOS 的 Finder。Windows 用户可以先打开要操作的程序，再让 AI 助手通过 `acdesktop list-apps` 查找程序名称。
+Windows 的 CLI 和 MCP 控制时会自动显示屏幕边缘提示和状态文字。可用 `--desc "Opening settings"` 描述当前操作；会话结束后提示消失，无会话操作结束后也会自动清除。描述会显示在屏幕上，请勿包含敏感内容。C 库暂不启动此提示。
 
 ```bash
 # 1. 观察 —— 拿到 app 的可交互元素
