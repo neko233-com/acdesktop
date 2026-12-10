@@ -1,0 +1,9 @@
+{
+  "name": "acdesktop",
+  "identifier": "com.neko233.acdesktop",
+  "version": "2.7.0",
+  "out": "build",
+  "windows": {
+    "console": true
+  }
+}

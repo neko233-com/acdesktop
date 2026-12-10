@@ -2,24 +2,20 @@
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-11-17
+## [2.7.0] - 2026-12-10
 
-### Features
+### Breaking
 
-- 新增 `game` 命令（Windows）：按 JSON 计划捕获窗口，执行定时键鼠、多点触摸和手势轨迹，报告采样时间、输入调度和画面变化。画面变化不能证明输入效果或玩家心流。
-- Windows x64 新增按用户安装的 MSI，发布前验证安装、PATH 和卸载。
-- 游戏输入复用屏幕边缘提示，并显示按键状态和点击效果；纯观察会话不显示控制提示。
-- 升级文档站 Next.js，修复受影响版本的信息泄露问题。
+- 整体重写为 Go 1.27，Rust workspace（core/macos/windows/linux/ffi 与 CLI）全部移除；FFI 与 macOS/Linux 适配器待按批次补回。
+- 全链路 `CGO_ENABLED=0`：Windows UI Automation 通过 COM vtable 直接调用，无 cgo、无 C 工具链。
 
-## [1.4.0] - 2026-11-16
+### Added
 
-This release provides Windows and Linux archives. macOS archives remain available in earlier releases.
-
-### Changes
-
-- Windows CLI、MCP 和 C 库在控制期间显示屏幕边缘提示、操作描述、按键状态和点击动画；普通输入文字默认隐藏。
-- Windows 安装脚本支持 PowerShell 5.1 和 7，并按系统架构选择下载；新增 32 位 x86 CLI 发行包。
-- 多显示器提示支持不同缩放比例；真实多显示器环境尚未验证。32 位 x86 不提供 C 库。
+- MyGo 原生 GPU 界面 `acdesktop gui`：无障碍树浏览器（窗口列表、可展开树、搜索、详情与语义动作、ref 复制）。
+- 命令：`status` `apps` `windows` `snapshot` `find` `get` `click` `toggle` `select` `focus` `scroll` `set-value` `type` `session` `skills` `gui`。
+- 契约 2.6 信封、错误码与 disposition 语义保留；快照身份判定按“一次完整窗口读取 + role/native_id/name 唯一”实现。
+- 内置技能随二进制编译（`skills get desktop|platform`）。
+- `Taskfile.yml`（dev/build/check/package/release）与 Go CI 工作流。
 
 ## [1.3.0] - 2026-11-12
 

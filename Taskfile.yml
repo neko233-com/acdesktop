@@ -1,0 +1,86 @@
+version: "3"
+
+silent: true
+
+vars:
+  PLATFORMS: '{{.PLATFORMS | default "windows/amd64"}}'
+  OUT: '{{.OUT | default "build"}}'
+
+tasks:
+  default:
+    desc: 列出所有任务
+    cmds:
+      - task --list
+
+  doctor:
+    desc: 检查开发环境
+    cmds:
+      - go tool mygo doctor
+
+  dev:
+    desc: 热重载开发 GUI
+    cmds:
+      - go tool mygo dev
+
+  cli:
+    desc: 编译 CLI + GUI 单二进制到 build/acdesktop.exe
+    cmds:
+      - go build -trimpath -ldflags "-s -w" -o {{.OUT}}/acdesktop.exe .
+
+  fmt:
+    desc: 格式化
+    cmds:
+      - gofmt -w .
+
+  fmt:check:
+    desc: 校验格式
+    cmds:
+      - cmd: powershell -NoProfile -Command "$out = gofmt -l .; if ($out) { $out; exit 1 }"
+        platforms: [windows]
+      - cmd: sh -c 'out=$(gofmt -l .); [ -z "$out" ] || { echo "$out"; exit 1; }'
+        platforms: [linux, darwin]
+
+  vet:
+    desc: go vet + native UI 生命周期检查
+    cmds:
+      - go tool mygo vet
+
+  test:
+    desc: 单元测试（视图走 ui.NewTester，无需窗口）
+    cmds:
+      - go test ./...
+
+  check:
+    desc: 提交前门禁
+    cmds:
+      - task: fmt:check
+      - task: vet
+      - task: test
+
+  build:
+    desc: 出安装包
+    cmds:
+      - go tool mygo build
+
+  package:
+    desc: 门禁通过后打包
+    cmds:
+      - task: check
+      - go tool mygo build -platform {{.PLATFORMS}}
+
+  release:
+    desc: 打 tag、推送并上传 Release：task release VERSION=v2.7.0
+    requires:
+      vars: [VERSION]
+    cmds:
+      - git tag {{.VERSION}}
+      - git push origin {{.VERSION}}
+      - go tool mygo build -version {{.VERSION}} -upload
+
+  clean:
+    desc: 清理构建产物
+    cmds:
+      - cmd: powershell -NoProfile -Command "Remove-Item -Recurse -Force {{.OUT}},.mygo -ErrorAction SilentlyContinue"
+        platforms: [windows]
+      - cmd: rm -rf {{.OUT}} .mygo
+        platforms: [linux, darwin]
