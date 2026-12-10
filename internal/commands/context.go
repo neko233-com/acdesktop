@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/neko233-com/acdesktop/internal/contract"
@@ -14,6 +15,8 @@ type Context struct {
 	Adapter   platform.Adapter
 	Namespace string
 	Headed    bool
+	// Stdin carries batch input when no file is named.
+	Stdin io.Reader
 }
 
 const Version = "2.7.0"

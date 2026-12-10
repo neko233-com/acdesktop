@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/neko233-com/acdesktop/internal/args"
@@ -15,21 +16,33 @@ import (
 type handler func(*commands.Context, *args.Flags) contract.Envelope
 
 var handlers = map[string]handler{
-	"status":    commands.Status,
-	"apps":      commands.Apps,
-	"windows":   commands.Windows,
-	"snapshot":  commands.Snapshot,
-	"find":      commands.Find,
-	"get":       commands.Get,
-	"click":     commands.Click,
-	"toggle":    commands.Toggle,
-	"select":    commands.Select,
-	"focus":     commands.Focus,
-	"scroll":    commands.ScrollIntoView,
-	"set-value": commands.SetValue,
-	"type":      commands.Type,
-	"session":   commands.SessionCommand,
-	"skills":    commands.SkillsCommand,
+	"status":     commands.Status,
+	"apps":       commands.Apps,
+	"windows":    commands.Windows,
+	"snapshot":   commands.Snapshot,
+	"find":       commands.Find,
+	"get":        commands.Get,
+	"click":      commands.Click,
+	"toggle":     commands.Toggle,
+	"select":     commands.Select,
+	"focus":      commands.Focus,
+	"scroll":     commands.ScrollIntoView,
+	"set-value":  commands.SetValue,
+	"type":       commands.Type,
+	"clipboard":  commands.ClipboardCommand,
+	"wait":       commands.WaitCommand,
+	"screenshot": commands.ScreenshotCommand,
+	"session":    commands.SessionCommand,
+	"skills":     commands.SkillsCommand,
+}
+
+// batchHandled marks the one command that dispatches through this table itself,
+// so it cannot live in the table without an initialisation cycle.
+func batchHandled(name string) (handler, bool) {
+	if name == "batch" {
+		return BatchCommand, true
+	}
+	return nil, false
 }
 
 const usage = `acdesktop %s - control desktop apps through the OS accessibility tree.
@@ -53,8 +66,15 @@ interaction
   type <ref> --text T        set-value first, physical typing with --headed
   focus <ref>                move keyboard focus
   scroll <ref>               scroll an element into view
+  wait                       block until a window or element appears; --gone inverts
+  screenshot                 write one PNG of a window to --out
+
+clipboard
+  clipboard get              read the text clipboard
+  clipboard set --text T     replace the text clipboard
 
 system
+  batch --file F             run a JSON array of commands in one process
   session start|end|list|status
   skills get <desktop|platform|ffi> [reference]
 
@@ -84,6 +104,9 @@ func Run(argv []string, stdout io.Writer) int {
 	}
 	run, ok := handlers[command]
 	if !ok {
+		run, ok = batchHandled(command)
+	}
+	if !ok {
 		envelope := contract.Failure(command, contract.NewError(contract.CodeInvalidArgs,
 			fmt.Sprintf("unknown command %q", command), map[string]any{"commands": commandNames()}))
 		return emit(stdout, envelope)
@@ -106,6 +129,7 @@ func Run(argv []string, stdout io.Writer) int {
 		Adapter:   adapter,
 		Namespace: state.Namespace(flags.Str("session")),
 		Headed:    flags.Bool("headed") || global.headed,
+		Stdin:     os.Stdin,
 	}
 	return emit(stdout, run(ctx, flags))
 }
@@ -156,9 +180,10 @@ func emit(stdout io.Writer, envelope contract.Envelope) int {
 }
 
 func commandNames() []string {
-	names := make([]string, 0, len(handlers))
+	names := make([]string, 0, len(handlers)+1)
 	for name := range handlers {
 		names = append(names, name)
 	}
+	names = append(names, "batch")
 	return names
 }

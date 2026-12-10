@@ -37,6 +37,8 @@ var specs = map[string]spec{
 	"field":       {"field", valueFlag},
 	"xy":          {"xy", valueFlag},
 	"window":      {"window", valueFlag},
+	"out":         {"out", valueFlag},
+	"file":        {"file", valueFlag},
 	"compact":     {"compact", boolFlag},
 	"headed":      {"headed", boolFlag},
 	"json":        {"json", boolFlag},
@@ -47,6 +49,7 @@ var specs = map[string]spec{
 	"skeleton":    {"skeleton", boolFlag},
 	"value-only":  {"value-only", boolFlag},
 	"force":       {"force", boolFlag},
+	"gone":        {"gone", boolFlag},
 }
 
 // Flags is the parsed argument view a command reads. Unknown flags are refused

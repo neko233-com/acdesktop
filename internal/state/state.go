@@ -147,3 +147,16 @@ func PruneSnapshots(namespace string) {
 		_ = os.RemoveAll(filepath.Join(dir, items[i].name))
 	}
 }
+
+// CapturesDir is where screenshots land when a command does not name a path.
+func CapturesDir() (string, error) {
+	root, err := Root()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, "captures")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
