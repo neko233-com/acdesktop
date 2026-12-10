@@ -3,6 +3,11 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: existing tag to publish
+        required: true
 
 env:
   CGO_ENABLED: "0"
@@ -19,11 +24,29 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
+      - name: version
+        id: version
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
       - name: test
         run: go test ./...
       - name: package
-        run: go tool mygo build -platform windows/amd64 -version "${{ github.ref_name }}"
-      - name: upload
+        run: go tool mygo build -platform windows/amd64 -version "${{ steps.version.outputs.tag }}"
+      - name: collect assets
+        id: assets
+        run: |
+          $files = Get-ChildItem build -Recurse -File | Where-Object { $_.Extension -in ".exe", ".zip", ".msi" }
+          if (-not $files) { throw "mygo build produced no artifacts in build/" }
+          $files | ForEach-Object { $_.FullName }
+          "list=" + (($files | ForEach-Object FullName) -join ",") >> $env:GITHUB_OUTPUT
+      - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" (Get-ChildItem build -Recurse -Include *.exe,*.zip | ForEach-Object FullName) --clobber
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $assets = "${{ steps.assets.outputs.list }}".Split(",")
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --title $tag --generate-notes }
+          gh release upload $tag $assets --clobber
